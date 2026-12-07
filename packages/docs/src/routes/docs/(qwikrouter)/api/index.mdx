@@ -547,7 +547,19 @@ The browser still handles a click when:
 - the link points to a file, such as `/report.pdf`
 - a click handler already called `preventDefault()`
 
-> Plain links are not prefetched. Use `<Link>` for links the user is likely to follow, such as a navigation menu.
+Plain links behave like a `<Link>` with the default settings in other ways too:
+
+- the JavaScript of a visible link's route is prefetched, and its data is prefetched when the user hovers or focuses the link
+- the clicked link gets a `data-navigating` attribute until the new page renders
+- links to the current page get `aria-current="page"`, updated after every navigation, so a menu can highlight the current page without re-rendering:
+
+```css
+nav a[aria-current='page'] {
+  font-weight: bold;
+}
+```
+
+Use `<Link>` when a link needs other settings, such as `prefetchData="visible"`, `replaceState` or `reload`.
 
 ## `<Form>`
 

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createLinkPrefetchObserver,
   linkPrefetchInit,
+  refreshLinkPrefetchObserver,
   resetLinkPrefetchState,
 } from './link-prefetch';
 
@@ -59,6 +60,27 @@ const createAnchor = (href: string, mode: string, routeName?: string) => {
   anchor.href = href;
   document.body.appendChild(anchor);
   return anchor;
+};
+
+const createPlainLink = (href: string) => {
+  const link = document.createElement('a') as HTMLAnchorElement;
+  link.setAttribute('href', href);
+  link.href = new URL(href, location.href).href;
+  document.body.appendChild(link);
+  return link;
+};
+
+// The server DOM only dispatches its own events.
+const fire = (target: Element, type: string) => {
+  const event = document.createEvent('Event');
+  event.initEvent(type, true, true);
+  target.dispatchEvent(event);
+};
+
+const interceptLinks = () => {
+  const script = document.createElement('script');
+  script.setAttribute('data-q-intercept-links', '');
+  document.body.appendChild(script);
 };
 
 const manifestHash = 'test-manifest';
@@ -205,5 +227,65 @@ describe('link prefetch observer', () => {
     expect(prefetchRouteMock).not.toHaveBeenCalled();
     cleanup();
     cleanupSaveData();
+  });
+  describe('with interceptLinks', () => {
+    beforeEach(interceptLinks);
+
+    it('prefetches the bundles of visible plain links', () => {
+      const link = createPlainLink('/next/');
+      createPlainLink('/current/');
+      createPlainLink('https://example.com/next/');
+
+      const cleanup = createObserver();
+      const observer = MockIntersectionObserver.instances[0];
+      expect(observer.observed).toEqual([link]);
+      observer.trigger(link);
+
+      expect(prefetchRouteMock).toHaveBeenCalledTimes(1);
+      expectPrefetchRouteCall(0, '/next/', false, 0.5);
+      cleanup();
+    });
+
+    it('prefetches the data and bundles of a plain link once on intent', () => {
+      const link = createPlainLink('/next/');
+      const label = document.createElement('span');
+      link.appendChild(label);
+
+      const cleanup = createObserver();
+      fire(label, 'pointerover');
+      fire(link, 'focusin');
+
+      expect(prefetchRouteMock).toHaveBeenCalledTimes(1);
+      expectPrefetchRouteCall(0, '/next/', true, 0.9, manifestHash);
+      cleanup();
+      fire(createPlainLink('/other/'), 'pointerover');
+      expect(prefetchRouteMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('marks the links to the current page with aria-current', () => {
+      const current = createPlainLink('/current/#intro');
+      const other = createPlainLink('/next/');
+      other.setAttribute('aria-current', 'page');
+      const step = createPlainLink('/step/');
+      step.setAttribute('aria-current', 'step');
+
+      refreshLinkPrefetchObserver(manifestHash);
+
+      expect(current.getAttribute('aria-current')).toBe('page');
+      expect(other.hasAttribute('aria-current')).toBe(false);
+      expect(step.getAttribute('aria-current')).toBe('step');
+    });
+  });
+
+  it('leaves plain links alone without interceptLinks', () => {
+    const link = createPlainLink('/next/');
+    const current = createPlainLink('/current/');
+
+    refreshLinkPrefetchObserver(manifestHash);
+    fire(link, 'pointerover');
+
+    expect(MockIntersectionObserver.instances[0].observed).toEqual([]);
+    expect(prefetchRouteMock).not.toHaveBeenCalled();
+    expect(current.hasAttribute('aria-current')).toBe(false);
   });
 });

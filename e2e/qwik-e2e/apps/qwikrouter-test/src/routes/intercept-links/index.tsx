@@ -5,7 +5,10 @@ export default component$(() => {
   return (
     <div>
       <h1 id="intercept-links-page">Plain links</h1>
-      <a id="plain" href="/qwikrouter-test/intercept-links/target/">
+      <a id="self" href="./">
+        This page
+      </a>
+      <a id="plain" href="target/">
         Plain link
       </a>
       <Link id="router-link" href="/qwikrouter-test/intercept-links/target/">
