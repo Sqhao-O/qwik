@@ -131,7 +131,12 @@ export function createRoutes(
         loaderExpr = `()=>${route.id}`;
       }
       routeIdMap.set(route.filePath, loaderExpr);
-    } else if (includeEndpoints && isModuleExt(route.ext)) {
+    } else if (isModuleExt(route.ext)) {
+      if (!includeEndpoints) {
+        // The client must still know the route, so a catch-all page doesn't claim it.
+        routeIdMap.set(route.filePath, ENDPOINT_ON_CLIENT);
+        continue;
+      }
       const importPath = getImportPath(route.filePath);
       esmImports.push(`import * as ${route.id} from ${JSON.stringify(importPath)};`);
       routeIdMap.set(route.filePath, `()=>${route.id}`);
@@ -247,6 +252,10 @@ function serializeBuildTrie(
       continue;
     }
 
+    if (loaderExpr === ENDPOINT_ON_CLIENT) {
+      indexExpr = loaderExpr;
+      continue;
+    }
     const route = ctx.routes.find((route) => route.filePath === file.filePath);
     const expr = buildLoaderChainExpr(file.extlessName, loaderExpr, route?.layouts ?? []);
 
@@ -393,6 +402,9 @@ function serializeBuildTrie(
   }
   return `{\n${lines.join('\n')}\n${indent}}`;
 }
+
+/** An empty loader chain: the route exists but has no client modules. */
+const ENDPOINT_ON_CLIENT = '[]';
 
 /**
  * The `_I`/`_E`/`_4` loader expression: a bare loader (runtime prepends gathered layouts), or an

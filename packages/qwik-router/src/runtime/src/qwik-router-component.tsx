@@ -769,6 +769,12 @@ export const useQwikRouter = (props?: QwikRouterProps) => {
         return;
       }
 
+      // An endpoint has no client page, so let the browser load it.
+      if (!loadedRoute.$notFound$ && !loadedRoute.$mods$.length && !action) {
+        window.location.href = trackUrl.href;
+        return;
+      }
+
       // A server `rewrite()` is invisible to the client's route table. If nothing, or only a
       // dynamic route, matched, let the server resolve the URL and load that route, keeping the URL.
       let rewrittenTo: string | undefined;

@@ -453,6 +453,31 @@ describe('generate-routes: error/404 boundaries', () => {
   });
 });
 
+describe('generate-routes: endpoints', () => {
+  const build = () => {
+    const endpoint = {
+      ...makeRouteFile('/routes/api'),
+      ext: '.ts',
+      filePath: '/routes/api/index.ts',
+    };
+    const root = makeNode();
+    root.children.set('api', makeNode({ _files: [endpoint] }));
+    return { root, routes: [{ ...makeBuiltRoute(endpoint.filePath), ext: '.ts' }] };
+  };
+
+  test('client routes list an endpoint without loaders, so it is not shadowed by a catch-all', () => {
+    const { root, routes } = build();
+    const expr = getRoutesExpr(root, routes);
+    assert.match(expr, /"api": \{\s*_I: \[\]/);
+  });
+
+  test('server routes load the endpoint module', () => {
+    const { root, routes } = build();
+    const expr = getRoutesExpr(root, routes, undefined, { isSSR: true });
+    assert.match(expr, /"api": \{\s*_I: \(\)=>routesapiindexts/);
+  });
+});
+
 test('generate-routes: override metadata follows the selected layout chain', () => {
   const page = makeRouteFile('/routes', 'index@custom');
   const defaultLayout = { ...makeRouteFile('/routes', 'layout'), type: 'layout' as const };
